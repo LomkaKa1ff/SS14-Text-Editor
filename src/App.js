@@ -590,94 +590,204 @@ function EditorView({ t, lang, user, showToast, setCharCount }) {
     setCurrentFormat(format);
   };
 
-  const rgbToHex = (rgbString) => {
-    const rgb = rgbString.match(/\d+/g);
-    if (!rgb || rgb.length < 3) return "#000000";
-    return "#" + ((1 << 24) + (parseInt(rgb[0]) << 16) + (parseInt(rgb[1]) << 8) + parseInt(rgb[2])).toString(16).slice(1).toUpperCase();
-  };
+  function plainTextToHTML(text) {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/\r\n?|\n/g, '<br data-ss14-break="">');
+  }
 
-  const generateSS14Code = () => {
-    if (!editorRef.current) return "";
+  function parseSS14ToHTML(source) {
+    const wrappers = {
+      bold: ['<b>', '</b>'],
+      italic: ['<i>', '</i>'],
+      bolditalic: ['<b><i>', '</i></b>'],
+      mono: ['<span style="font-family: monospace">', '</span>'],
+      underline: ['<u>', '</u>'],
+    };
 
-    const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = editorRef.current.innerHTML;
+    const stack = [{ parts: [] }];
+    const tokens = /\\([\\[\]/])|\[(\/?)([a-z]+)(?:\s*=\s*(#[0-9a-f]+|[a-z]+|[0-9]+))?\s*(\/?)\]|[^[\\]+|[\s\S]/gi;
 
-    tempDiv.querySelectorAll('font[color]').forEach(el => {
-      el.outerHTML = `[color=${el.getAttribute('color')}]${el.innerHTML}[/color]`;
-    });
+    for (const [raw, escaped, closing, tag, value, selfClosing] of source.matchAll(tokens)) {
+      const frame = stack[stack.length - 1];
+      const name = tag?.toLowerCase();
+      let wrapper;
 
-    let currentHtml = tempDiv.innerHTML;
+      if (escaped) {
+        frame.parts.push(plainTextToHTML(escaped));
+        continue;
+      }
 
-    currentHtml = currentHtml.replace(/<span[^>]+style=["'](?:[^"']*;\s*)?color:\s*([^;"']+)["'][^>]*>(.*?)<\/span>/gi, (m, color, content) =>
-        `[color=${color.startsWith('rgb') ? rgbToHex(color) : color}]${content}[/color]`);
+      if (name === 'bullet' && !value) {
+        if (!closing) {
+          frame.parts.push('<span data-ss14-bullet="" contenteditable="false"> · </span>');
+        }
+        continue;
+      }
 
-    currentHtml = currentHtml.replace(/<span[^>]*style=["'][^"']*font-family:\s*monospace[^"']*["'][^>]*>(.*?)<\/span>/gi, '[mono]$1[/mono]');
-    currentHtml = currentHtml.replace(/<font[^>]*face=["']?monospace["']?[^>]*>(.*?)<\/font>/gi, '[mono]$1[/mono]');
+      if (closing && !value && !selfClosing && frame.name === name) {
+        stack.pop();
+        stack[stack.length - 1].parts.push(frame.open + frame.parts.join('') + frame.close);
+        continue;
+      }
 
-    currentHtml = currentHtml.replace(/<li[^>]*>(.*?)<\/li>/gi, '\n[bullet]$1[/bullet]');
-    currentHtml = currentHtml.replace(/<ul[^>]*>|<\/ul>/gi, '');
-    currentHtml = currentHtml.replace(/<h([1-3])[^>]*>(.*?)<\/h\1>/gi, '\n[head=$1]$2[/head]\n');
+      if (name && !closing && !selfClosing) {
+        if (name === 'head' && /^[1-3]$/.test(value)) {
+          const size = { 1: '2em', 2: '1.46em', 3: '1.19em' }[value];
+          wrapper = [
+            `<span data-ss14-head="${value}" style="font-size:${size};font-weight:bold">`,
+            '</span>',
+          ];
+        } else if (name === 'color' && /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|[a-z]+)$/i.test(value || '')) {
+          wrapper = [`<span style="color:${value}">`, '</span>'];
+        } else if (!value && Object.prototype.hasOwnProperty.call(wrappers, name)) {
+          wrapper = wrappers[name];
+        }
+      }
 
-    currentHtml = currentHtml
-        .replace(/<(b|strong)>(.*?)<\/\1>/gi, '[bold]$2[/bold]')
-        .replace(/<(i|em)>(.*?)<\/\1>/gi, '[italic]$2[/italic]')
-        .replace(/<u>(.*?)<\/u>/gi, '[underline]$1[/underline]');
+      if (wrapper) {
+        stack.push({ name, raw, open: wrapper[0], close: wrapper[1], parts: [] });
+      } else {
+        frame.parts.push(plainTextToHTML(raw));
+      }
+    }
 
-    currentHtml = currentHtml.replace(/\[(bold|italic|underline)\]\s*\[\/\1\]/gi, '');
+    while (stack.length > 1) {
+      const frame = stack.pop();
+      stack[stack.length - 1].parts.push(plainTextToHTML(frame.raw) + frame.parts.join(''));
+    }
 
-    currentHtml = currentHtml
-        .replace(/<div><br><\/div>/gi, '\n')
-        .replace(/<div>(.*?)<\/div>/gi, '\n$1')
-        .replace(/<p>(.*?)<\/p>/gi, '\n$1')
-        .replace(/<br\s*[\/]?>/gi, '\n');
+    return stack[0].parts.join('');
+  }
 
-    currentHtml = currentHtml.replace(/\n\s*\n\s*\n/g, '\n\n');
+  function serializeSS14(root) {
+    if (!root) return '';
 
-    const finalDiv = document.createElement('div');
-    finalDiv.innerHTML = currentHtml;
-    return finalDiv.textContent.trim();
-  };
+    const blocks = new Set(['DIV', 'P', 'H1', 'H2', 'H3', 'LI', 'UL', 'OL', 'PRE', 'BLOCKQUOTE']);
+    const out = [];
+    let active = [];
+    let hasText = false;
+    let blockEnded = false;
 
-  const parseSS14ToHTML = (rawText) => {
-    let html = rawText.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    function switchTags(tags) {
+      let common = 0;
+      while (common < active.length && active[common] === tags[common]) common++;
 
-    html = html.replace(/\[bold\]([\s\S]*?)\[\/bold\]/gi, '<b>$1</b>');
-    html = html.replace(/\[italic\]([\s\S]*?)\[\/italic\]/gi, '<i>$1</i>');
-    html = html.replace(/\[underline\]([\s\S]*?)\[\/underline\]/gi, '<u>$1</u>');
-    html = html.replace(/\[color=(.*?)\]([\s\S]*?)\[\/color\]/gi, '<span style="color: $1;">$2</span>');
-    html = html.replace(/\[mono\]([\s\S]*?)\[\/mono\]/gi, '<span style="font-family: monospace;">$1</span>');
-    html = html.replace(/\[head=([1-3])\]([\s\S]*?)\[\/head\]/gi, '<h$1>$2</h$1>');
+      for (const tag of active.slice(common).reverse()) out.push(`[/${tag.split('=')[0]}]`);
+      for (const tag of tags.slice(common)) out.push(`[${tag}]`);
+      active = tags;
+    }
 
-    html = html.replace(/\[bullet\]([\s\S]*?)\[\/bullet\]/gi, '<li>$1</li>');
-    html = html.replace(/(<li>[\s\S]*?<\/li>(\s*<li>[\s\S]*?<\/li>)*)/gi, '<ul>$1</ul>');
+    function lineBreak() {
+      switchTags([]);
+      out.push('\n');
+      hasText = false;
+      blockEnded = false;
+    }
 
-    html = html.replace(/\[\/?(bold|italic|underline|mono|bullet|color|head)[^\]]*\]/gi, '');
+    function write(text, style) {
+      if (!text) return;
+      if (blockEnded) lineBreak();
 
-    html = html.replace(/\n/g, '<br>');
-    html = html.replace(/<br>\s*<h/gi, '<h');
-    html = html.replace(/<\/h([1-3])>\s*<br>/gi, '</h$1>');
-    html = html.replace(/<br>\s*<ul/gi, '<ul');
-    html = html.replace(/<\/ul>\s*<br>/gi, '</ul>');
+      let font = '';
+      if (style.head) font = `head=${style.head}`;
+      else if (style.mono) font = 'mono';
+      else if (style.bold && style.italic) font = 'bolditalic';
+      else if (style.bold) font = 'bold';
+      else if (style.italic) font = 'italic';
 
-    return html;
-  };
+      switchTags([style.color && `color=${style.color}`, font].filter(Boolean));
+      out.push(text);
+      hasText = true;
+    }
+
+    function gameColor(value) {
+      const color = (value || '').trim();
+      if (/^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|[a-z]+)$/i.test(color)) return color;
+
+      const rgb = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/i.exec(color);
+      if (!rgb) return '';
+
+      const channels = rgb.slice(1, 4).map(Number);
+      if (rgb[4] !== undefined && Number(rgb[4]) < 1) {
+        channels.push(Math.round(Number(rgb[4]) * 255));
+      }
+      return '#' + channels.map(channel => channel.toString(16).padStart(2, '0')).join('');
+    }
+
+    function isPlaceholder(element) {
+      const child = element.firstChild;
+      return element.childNodes.length === 1 && child.tagName === 'BR'
+        && !child.hasAttribute('data-ss14-break');
+    }
+
+    function visit(node, inherited) {
+      if (node.nodeType === 3) {
+        node.nodeValue.replace(/\u00a0/g, ' ').split(/\r\n?|\n/).forEach((line, index) => {
+          if (index) lineBreak();
+          write(line.replace(/[\\[\]]/g, char => '\\' + char), inherited);
+        });
+        return;
+      }
+
+      if (node.nodeType !== 1) return;
+
+      const tag = node.tagName;
+      if (tag === 'BR') {
+        if (blockEnded) lineBreak();
+        lineBreak();
+        return;
+      }
+
+      if (node.hasAttribute('data-ss14-bullet')) {
+        write('[bullet/]', inherited);
+        return;
+      }
+
+      const block = blocks.has(tag);
+      if (block && (hasText || blockEnded)) lineBreak();
+
+      const { color, fontWeight, fontStyle, fontFamily } = node.style;
+      const family = fontFamily || node.getAttribute('face');
+      const importedHead = node.getAttribute('data-ss14-head');
+      const style = {
+        color: gameColor(color || node.getAttribute('color')) || inherited.color,
+        bold: fontWeight ? /^(bold|bolder|[6-9]\d\d|1000)$/.test(fontWeight)
+          : inherited.bold || tag === 'B' || tag === 'STRONG',
+        italic: fontStyle ? /^(italic|oblique)/.test(fontStyle)
+          : inherited.italic || tag === 'I' || tag === 'EM',
+        mono: family ? /(?:^|,)\s*['"]?monospace['"]?\s*(?:,|$)/i.test(family)
+          : inherited.mono || ['PRE', 'CODE', 'TT'].includes(tag),
+        head: /^H[1-3]$/.test(tag) ? tag[1]
+          : /^[1-3]$/.test(importedHead) ? importedHead : inherited.head,
+      };
+
+      if (tag === 'LI') write('[bullet/]', style);
+      if (!block || !isPlaceholder(node)) {
+        for (const child of node.childNodes) visit(child, style);
+      }
+      if (block) blockEnded = true;
+    }
+
+    if (!isPlaceholder(root)) {
+      for (const child of root.childNodes) visit(child, {});
+    }
+
+    switchTags([]);
+    return out.join('');
+  }
+
+  const generateSS14Code = () => serializeSS14(editorRef.current);
 
   const handlePaste = (e) => {
     e.preventDefault();
-    const pastedText = (e.clipboardData || window.clipboardData).getData('text/plain');
+    const clipboard = e.clipboardData || window.clipboardData;
+    if (!clipboard) return;
 
-    const hasSS14Tags = /\[\/?(bold|italic|underline|color|mono|bullet|head)[^\]]*\]/i.test(pastedText);
+    const text = clipboard.getData('text/plain');
+    const hasSS14Tags = /\[\/?(?:bolditalic|bold|italic|underline|mono|bullet|color|head)(?=[\s=/\]])/i.test(text);
+    const html = hasSS14Tags ? parseSS14ToHTML(text) : plainTextToHTML(text);
 
-    if (hasSS14Tags) {
-      const formattedHTML = parseSS14ToHTML(pastedText);
-      document.execCommand('insertHTML', false, formattedHTML);
-    } else {
-      const plainHtml = pastedText
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/\n/g, '<br>');
-      document.execCommand('insertHTML', false, plainHtml);
-    }
+    document.execCommand('insertHTML', false, html);
     saveContentLocally();
   };
 
