@@ -1,10 +1,20 @@
 @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
 
-html, body, #root {
+/*html, body, #root {*/
+/*  height: 100%;*/
+/*  margin: 0;*/
+/*  padding: 0;*/
+/*  background-color: #1a1c23;*/
+/*}*/  /* old no christmas html, body etc. */
+
+html,
+body,
+#root {
   height: 100%;
   margin: 0;
   padding: 0;
   background-color: #1a1c23;
+  overflow-x: hidden;
 }
 
 .main-layout {
@@ -181,12 +191,210 @@ button:hover, select:hover, .color-picker-wrapper:hover {
   padding: 0 10px;
   outline: none;
 }
-
 .paper-container {
   display: flex;
   justify-content: center;
   padding: 10px 0;
+
+  position: relative; /* winter update */
+  width: 100%; /* winter update */
+  margin-left: 0; /* winter update */
+  box-sizing: border-box; /* winter update */
+  overflow: visible; /* winter update */
 }
+
+
+.snowfall { /* winter update open */
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  right: auto;
+  width: 100vw;
+  max-width: 100vw;
+  transform: translateX(-50%);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.snowfall::before,
+.snowfall::after {
+  position: absolute;
+  inset: -40px 0 0;
+  pointer-events: none;
+  font-family: Arial, sans-serif;
+  line-height: 1;
+  white-space: nowrap;
+  animation: snowfall-wide 14s linear infinite;
+}
+
+.snowfall::before {
+  content: '❄';
+  color: rgba(235, 246, 255, 0.9);
+  font-size: 15px;
+  text-shadow:
+          4px 80px #eaf6ff,
+          90px 220px #dcefff,
+          180px 420px #eaf6ff,
+          270px 130px #dcefff,
+          360px 620px #eaf6ff,
+          450px 300px #dcefff,
+          540px 760px #eaf6ff,
+          630px 180px #dcefff,
+          720px 500px #eaf6ff,
+          810px 850px #dcefff,
+          900px 260px #eaf6ff,
+          990px 680px #dcefff,
+          1080px 120px #eaf6ff,
+          1170px 430px #dcefff,
+          1260px 790px #eaf6ff,
+          1350px 240px #dcefff,
+          1440px 590px #eaf6ff,
+          1530px 900px #dcefff,
+          1620px 350px #eaf6ff,
+          1710px 720px #dcefff,
+          1800px 160px #eaf6ff;
+}
+
+.snowfall::after {
+  content: '✦';
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 13px;
+  animation-duration: 19s;
+  animation-delay: -8s;
+  text-shadow:
+          45px 170px #ffffff,
+          135px 520px #ffffff,
+          225px 760px #ffffff,
+          315px 350px #ffffff,
+          405px 900px #ffffff,
+          585px 250px #ffffff,
+          675px 670px #ffffff,
+          765px 420px #ffffff,
+          945px 180px #ffffff,
+          1035px 560px #ffffff,
+          1125px 880px #ffffff,
+          1215px 300px #ffffff,
+          1305px 720px #ffffff,
+          1395px 460px #ffffff,
+          1485px 140px #ffffff,
+          1575px 820px #ffffff,
+          1665px 530px #ffffff,
+          1755px 260px #ffffff;
+}
+
+@keyframes snowfall-wide {
+  from {
+    transform: translate3d(-20px, -100px, 0);
+  }
+
+  to {
+    transform: translate3d(20px, 100%, 0);
+  }
+}
+
+.snow-layer {
+  position: absolute;
+  top: -12%;
+  left: 0;
+  width: 100%;
+  height: 12px;
+  color: rgba(235, 246, 255, 0.9);
+  font-family: Arial, sans-serif;
+  line-height: 12px;
+  white-space: nowrap;
+  text-shadow: 0 0 5px rgba(190, 225, 255, 0.75);
+  will-change: transform;
+}
+
+.snow-layer::before,
+.snow-layer::after {
+  position: absolute;
+  top: 0;
+}
+
+.snow-crystals {
+  font-size: 15px;
+  animation: snowfall-drift 15s linear infinite;
+}
+
+.snow-crystals::before {
+  left: 7%;
+  content: '❄';
+  text-shadow:
+          138px 95px rgba(235, 246, 255, 0.78),
+          276px 35px rgba(235, 246, 255, 0.88),
+          414px 165px rgba(235, 246, 255, 0.72),
+          552px 72px rgba(235, 246, 255, 0.82),
+          690px 210px rgba(235, 246, 255, 0.68),
+          828px 125px rgba(235, 246, 255, 0.82);
+}
+
+.snow-crystals::after {
+  left: 24%;
+  content: '❄';
+  opacity: 0.6;
+  transform: scale(0.75);
+  text-shadow:
+          118px 330px rgba(235, 246, 255, 0.72),
+          256px 430px rgba(235, 246, 255, 0.78),
+          394px 285px rgba(235, 246, 255, 0.62),
+          532px 510px rgba(235, 246, 255, 0.8),
+          670px 370px rgba(235, 246, 255, 0.68);
+}
+
+.snow-stars {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+  animation: snowfall-drift 21s linear infinite -7s;
+}
+
+.snow-stars::before {
+  left: 15%;
+  content: '✦';
+  text-shadow:
+          172px 145px rgba(255, 255, 255, 0.62),
+          344px 22px rgba(255, 255, 255, 0.74),
+          516px 245px rgba(255, 255, 255, 0.62),
+          688px 112px rgba(255, 255, 255, 0.7),
+          860px 318px rgba(255, 255, 255, 0.58);
+}
+
+.snow-stars::after {
+  left: 42%;
+  content: '✦';
+  opacity: 0.55;
+  transform: scale(0.65);
+  text-shadow:
+          152px 460px rgba(255, 255, 255, 0.66),
+          324px 390px rgba(255, 255, 255, 0.58),
+          496px 585px rgba(255, 255, 255, 0.68);
+}
+
+@keyframes snowfall-side {
+  from {
+    transform: translate3d(0, -100px, 0);
+  }
+
+  to {
+    transform: translate3d(10px, 45%, 0);
+  }
+}
+
+@keyframes snowfall-drift {
+  0% {
+    transform: translate3d(-18px, -10%, 0);
+  }
+
+  50% {
+    transform: translate3d(22px, 55vh, 0);
+  }
+
+  100% {
+    transform: translate3d(-12px, 110vh, 0);
+  }
+} /* winter update close */
 
 .paper {
   background: #f4f1ea;
@@ -200,6 +408,8 @@ button:hover, select:hover, .color-picker-wrapper:hover {
   box-shadow: 8px 8px 0px rgba(0,0,0,0.5);
   outline: none;
   box-sizing: border-box;
+  position: relative; {/*winter update*/}
+  z-index: 1; {/*winter update*/}
 }
 
 .paper h1 { font-size: 32px; margin: 10px 0; text-transform: uppercase; }

@@ -387,6 +387,28 @@ function App() {
                 </svg>
                 <span>Issues &amp; Feedback</span>
               </a>
+
+              <a
+                  href="https://discord.gg/JdsxAUbfPr"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="social-btn"
+              >
+                <svg
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    aria-hidden="true"
+                >
+                  <rect width="24" height="24" rx="5" fill="#5865F2" />
+                  <path
+                      fill="#FFFFFF"
+                      transform="translate(3 3) scale(0.75)"
+                      d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515c-.211.38-.447.885-.612 1.29a18.27 18.27 0 0 0-5.64 0c-.165-.405-.41-.91-.62-1.29a19.74 19.74 0 0 0-4.888 1.52C.58 8.957-.256 13.425.162 17.829a19.89 19.89 0 0 0 5.993 3.016c.483-.65.913-1.34 1.283-2.067a12.87 12.87 0 0 1-2.02-.964c.17-.124.336-.253.496-.386 3.89 1.803 8.11 1.803 11.953 0 .162.133.328.262.496.386-.638.378-1.315.702-2.023.966.37.725.8 1.416 1.283 2.065a19.84 19.84 0 0 0 5.997-3.016c.49-5.107-.838-9.535-3.303-13.459ZM8.02 15.12c-1.17 0-2.128-1.074-2.128-2.397 0-1.322.937-2.404 2.128-2.404 1.192 0 2.15 1.09 2.129 2.404 0 1.323-.937 2.397-2.129 2.397Zm7.96 0c-1.17 0-2.128-1.074-2.128-2.397 0-1.322.937-2.404 2.128-2.404 1.192 0 2.15 1.09 2.129 2.404 0 1.323-.937 2.397-2.129 2.397Z"
+                  />
+                </svg>
+                <span>Discord</span>
+              </a>
             </div>
 
             <div className="footer-policies">
@@ -874,6 +896,11 @@ function EditorView({ t, lang, user, showToast, setCharCount }) {
         </div>
 
         <div className="paper-container">
+          <div className="snowfall" aria-hidden="true"> {/*winter update*/}
+            <span className="snow-layer snow-crystals"></span> {/*winter update*/}
+            <span className="snow-layer snow-stars"></span> {/*winter update*/}
+          </div> {/*winter update*/}
+
           <div
               ref={editorRef}
               className="paper ym-hide-content ym-disable-keys"
